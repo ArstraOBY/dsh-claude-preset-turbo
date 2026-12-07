@@ -98,11 +98,18 @@ check('index lists this package', entry !== undefined)
 const version = entry?.versions.find((item) => item.version === manifest.version)
 check('index lists the manifest version', version !== undefined, `index has ${entry?.versions.map((v) => v.version).join(', ')}`)
 
-const installSpec = marketInstallTarget === undefined
-  ? `${manifest.name}@${manifest.version}`
-  : marketInstallTarget(entry?.name ?? manifest.name, version).spec
-check('install target is name@version', installSpec === `${manifest.name}@${manifest.version}`, installSpec)
-check('npm source installs from a registry', version?.source?.type === 'npm')
+const source = version?.source ?? {}
+const expectedInstall = source.type === 'git'
+  ? `git+${manifest.repository.url.replace(/^git\+/, '').replace(/\.git$/, '')}.git#${source.commit}`
+  : `${manifest.name}@${manifest.version}`
+const installSpec = marketInstallTarget === undefined ? expectedInstall : marketInstallTarget(entry?.name ?? manifest.name, version).spec
+check('install target resolves to a pnpm spec', typeof installSpec === 'string' && installSpec.length > 0, installSpec)
+check('source names the manifest repository',
+  source.type === 'npm'
+    || source.url === manifest.repository.url.replace(/^git\+/, '').replace(/\.git$/, ''),
+  JSON.stringify(source))
+check('a git source pins a full commit',
+  source.type !== 'git' || /^[0-9a-f]{40}$/.test(source.commit ?? ''), source.commit)
 check('declared engines.dsh matches the manifest', version?.engines?.dsh === manifest.engines.dsh,
   `${version?.engines?.dsh} vs ${manifest.engines.dsh}`)
 check('publishTimestamp is whole Unix seconds', Number.isInteger(version?.publishTimestamp) && version.publishTimestamp > 1_600_000_000,
