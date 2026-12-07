@@ -144,7 +144,13 @@ icon: https://raw.githubusercontent.com/ArstraOBY/dsh-claude-preset-turbo/main/a
 npm ci && node scripts/generate-readme.mjs
 ```
 
-`market/index.json` 是另一条路：格式 1 的市场索引，自己托管到 https 地址，用户加进 **发现 → 索引源** 即可搜到并安装，不必等 PR 合并。字段与包清单逐项对齐，可用 DSH 自带的 `parseMarketIndex` 校验：
+`market/index.json` 是另一条路：格式 1 的市场索引，自己托管到 https 地址，用户加进 **发现 → 索引源** 即可搜到并安装，不必等 PR 合并。当前已经能从 jsDelivr 直接读到：
+
+```text
+https://cdn.jsdelivr.net/gh/ArstraOBY/dsh-claude-preset-turbo@main/market/index.json
+```
+
+字段与包清单逐项对齐，可用 DSH 自带的 `parseMarketIndex` 校验：
 
 ```powershell
 $env:ELECTRON_RUN_AS_NODE='1'
