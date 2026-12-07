@@ -1,0 +1,7 @@
+# dsh-claude-preset-turbo: one Host row that overlays the Claude Code preset.
+# It transforms the assembled prompt and registers the compensating skill; it
+# does not replace the preset, so `dsh-claude-preset` keeps its own bundle row.
+- insert:
+    - id: claude-turbo
+      name: dsh-claude-preset-turbo
+      config: {}

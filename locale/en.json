@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Claude preset turbo",
+    "detail": "docs/DETAIL.md",
+    "description": "Enhancement overlay for dsh-claude-preset: switch each refusal-leaning sentence of that preset's prompt on or off, append a routing note after the Claude persona so the model loads the claude-turbo-rigor skill when an answer needs rigor or variety, and provide a dedicated Claude Turbo Settings page with a master switch, eight sentence switches, and two additional switches. /turbo status in a session reports whether the overlay has taken effect.\n\n[Prerequisite: install dsh-claude-preset first] This plugin does not bundle dsh-claude-preset; it is required at runtime. Before installing this plugin, install and enable dsh-claude-preset (search that name in the plugin market, or run plugin_manager install_bundle target=dsh-claude-preset). Then switch your session preset to Claude Code: Settings → Plugins → the Claude Code preset → make it the default, or pick Claude Code in a new session's preset menu.\n\nWithout the prerequisite this plugin still appears in the plugin list, but the overlay stays inert: the prompt is not rewritten and the skill never appears. In that state the browser shows one dismissible Chinese notice explaining why and how to fix it — it appears once — and /turbo status in a session also states that the active preset is not Claude Code."
+  }
+}

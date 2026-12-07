@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Claude 预设加速层",
+    "detail": "docs/DETAIL.zh.md",
+    "description": "dsh-claude-preset 的增强叠加层：逐句控制该预设提示词里会让模型倾向拒答的句子，并在 Claude persona 后追加一段路由说明，让模型在需要严谨性或多样化时主动加载 claude-turbo-rigor 补齐技能。设置里有独立的「Claude Turbo」页，含总开关、8 条句子开关与两个附加开关；会话里也可用 /turbo status 查看接管状态。\n\n【依赖前置，请务必先满足】本插件不自带 dsh-claude-preset，它是运行前提。安装本插件前请先安装并启用 dsh-claude-preset（插件市场搜索该名称，或 plugin_manager install_bundle target=dsh-claude-preset），装好后还要把会话预设切到 Claude Code：设置 → 插件 → Claude Code 预设 → 设为默认，或在新建会话的预设菜单里选择 Claude Code。\n\n缺少前置时本插件仍会出现在插件列表里，但叠加层不会生效：提示词不会被改写、补齐技能不会出现。这种情况下浏览器会弹出一次可关闭的中文提醒，说明原因与修复步骤，只出现一次；会话里执行 /turbo status 也会告知当前装配的不是 Claude Code 预设。"
+  }
+}

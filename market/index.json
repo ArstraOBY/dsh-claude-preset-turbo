@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "title": {
+    "zh": "Claude Preset Turbo",
+    "en": "Claude Preset Turbo"
+  },
+  "description": {
+    "zh": "为 dsh-claude-preset 提供一个可逐句开关的提示词叠加层，以及一个补齐严谨性/多样化的技能。",
+    "en": "A per-sentence prompt overlay and a rigor/variety skill for dsh-claude-preset."
+  },
+  "metadata": {
+    "categories": {
+      "prompt": { "title": { "zh": "提示词", "en": "Prompt" } }
+    },
+    "labels": {
+      "claude-code": { "title": { "zh": "Claude Code", "en": "Claude Code" } },
+      "settings-page": { "title": { "zh": "设置页", "en": "Settings page" } }
+    },
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "dsh-claude-preset-turbo",
+      "title": {
+        "zh": "Claude 预设加速层",
+        "en": "Claude preset turbo"
+      },
+      "description": {
+        "zh": "dsh-claude-preset 的增强叠加层：逐句开关该预设提示词里倾向拒答的句子，并追加路由说明让模型在需要严谨性/多样化时加载 claude-turbo-rigor 技能；设置里有独立的「Claude Turbo」页。依赖前置：请先安装并启用 dsh-claude-preset，并把会话预设切到 Claude Code，否则本插件不会生效。",
+        "en": "Enhancement overlay for dsh-claude-preset: switch its refusal-leaning sentences, append routing guidance so the model loads the claude-turbo-rigor skill when rigor or variety matters, and add a Claude Turbo Settings page. Prerequisite: install and enable dsh-claude-preset and switch the session preset to Claude Code, or this plugin stays inert."
+      },
+      "icon": "https://raw.githubusercontent.com/ArstraOBY/dsh-claude-preset-turbo/main/assets/icon-180.png",
+      "author": "YG",
+      "homepage": "https://github.com/ArstraOBY/dsh-claude-preset-turbo#readme",
+      "repository": {
+        "url": "https://github.com/ArstraOBY/dsh-claude-preset-turbo"
+      },
+      "metadata": {
+        "category": "prompt",
+        "keywords": ["claude-code", "preset", "prompt"],
+        "labels": ["claude-code", "settings-page"],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1796600000,
+          "source": { "type": "npm" },
+          "engines": { "dsh": ">=0.2.0 <0.4" }
+        }
+      ]
+    }
+  ]
+}

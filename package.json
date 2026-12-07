@@ -1,0 +1,67 @@
+{
+  "name": "dsh-claude-preset-turbo",
+  "version": "1.0.0",
+  "description": "dsh-claude-preset 的增强叠加层：逐句开关该预设提示词里倾向拒答的句子，并追加路由说明让模型在需要严谨性/多样化时加载 claude-turbo-rigor 技能；设置里有独立的「Claude Turbo」页。依赖前置：请先安装并启用 dsh-claude-preset，并把会话预设切到 Claude Code，否则本插件不会生效。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "claude-code",
+    "preset",
+    "prompt"
+  ],
+  "license": "MIT",
+  "author": "YG",
+  "homepage": "https://github.com/ArstraOBY/dsh-claude-preset-turbo#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArstraOBY/dsh-claude-preset-turbo.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ArstraOBY/dsh-claude-preset-turbo/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./rules": "./rules.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "rules.js",
+    "skill-text.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "assets",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node tests/selftest.mjs"
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.0 <0.4"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": ">=3.19.0 <4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

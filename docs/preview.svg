@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">
+  <!-- Feature illustration: refusal-leaning sentences are neutralized in place,
+       and a routing addendum is appended after the persona. No interface chrome. -->
+  <rect width="640" height="300" rx="12" fill="#f7f6f4"/>
+
+  <!-- left: the preset prompt as assembled -->
+  <rect x="32" y="44" width="248" height="212" rx="8" fill="#ffffff" stroke="#dcd8d2"/>
+  <rect x="48" y="62" width="104" height="7" rx="3.5" fill="#1f1f1f" fill-opacity="0.72"/>
+  <rect x="48" y="86" width="200" height="5" rx="2.5" fill="#1f1f1f" fill-opacity="0.18"/>
+  <rect x="48" y="100" width="188" height="5" rx="2.5" fill="#1f1f1f" fill-opacity="0.18"/>
+
+  <!-- highlighted sentences that push toward refusal -->
+  <rect x="44" y="116" width="212" height="16" rx="4" fill="#d97757" fill-opacity="0.16"/>
+  <rect x="52" y="121" width="180" height="5" rx="2.5" fill="#d97757"/>
+  <rect x="44" y="140" width="212" height="16" rx="4" fill="#d97757" fill-opacity="0.16"/>
+  <rect x="52" y="145" width="150" height="5" rx="2.5" fill="#d97757"/>
+  <rect x="44" y="164" width="212" height="16" rx="4" fill="#d97757" fill-opacity="0.16"/>
+  <rect x="52" y="169" width="168" height="5" rx="2.5" fill="#d97757"/>
+
+  <rect x="48" y="196" width="196" height="5" rx="2.5" fill="#1f1f1f" fill-opacity="0.18"/>
+  <rect x="48" y="210" width="172" height="5" rx="2.5" fill="#1f1f1f" fill-opacity="0.18"/>
+
+  <!-- arrow -->
+  <path d="M292 150 H340" fill="none" stroke="#9a948c" stroke-width="3" stroke-linecap="round"/>
+  <path d="M332 142 L342 150 L332 158" fill="none" stroke="#9a948c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- right: neutralized prompt plus the appended addendum -->
+  <rect x="360" y="44" width="248" height="164" rx="8" fill="#ffffff" stroke="#dcd8d2"/>
+  <rect x="376" y="62" width="104" height="7" rx="3.5" fill="#1f1f1f" fill-opacity="0.72"/>
+  <rect x="376" y="86" width="200" height="5" rx="2.5" fill="#1f1f1f" fill-opacity="0.18"/>
+  <rect x="376" y="100" width="188" height="5" rx="2.5" fill="#1f1f1f" fill-opacity="0.18"/>
+
+  <!-- the same three spans, now plain -->
+  <rect x="372" y="116" width="212" height="16" rx="4" fill="#6f6a63" fill-opacity="0.10"/>
+  <rect x="380" y="121" width="176" height="5" rx="2.5" fill="#6f6a63" fill-opacity="0.62"/>
+  <rect x="372" y="140" width="212" height="16" rx="4" fill="#6f6a63" fill-opacity="0.10"/>
+  <rect x="380" y="145" width="146" height="5" rx="2.5" fill="#6f6a63" fill-opacity="0.62"/>
+  <rect x="372" y="164" width="212" height="16" rx="4" fill="#6f6a63" fill-opacity="0.10"/>
+  <rect x="380" y="169" width="162" height="5" rx="2.5" fill="#6f6a63" fill-opacity="0.62"/>
+
+  <rect x="376" y="190" width="150" height="5" rx="2.5" fill="#1f1f1f" fill-opacity="0.18"/>
+
+  <!-- the appended routing addendum -->
+  <rect x="360" y="220" width="248" height="36" rx="8" fill="#d97757" fill-opacity="0.12" stroke="#d97757" stroke-opacity="0.55"/>
+  <rect x="376" y="230" width="76" height="6" rx="3" fill="#d97757"/>
+  <rect x="376" y="242" width="196" height="5" rx="2.5" fill="#d97757" fill-opacity="0.55"/>
+
+  <!-- the CT mark, matching the Settings navigation icon -->
+  <g fill="none" stroke="#d97757" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M566 268 A5.6 5.6 0 1 0 570.2 272.4"/>
+    <path d="M576 266 H586"/>
+    <path d="M581 266 V277"/>
+  </g>
+</svg>
