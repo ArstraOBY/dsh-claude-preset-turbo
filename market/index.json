@@ -43,6 +43,16 @@
       },
       "versions": [
         {
+          "version": "1.0.2",
+          "publishTimestamp": 1797378947,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ArstraOBY/dsh-claude-preset-turbo",
+            "commit": "9bfd0b43ae5da3060a4e168030fb498ee3c1725b"
+          },
+          "engines": { "dsh": ">=0.2.0 <0.4" }
+        },
+        {
           "version": "1.0.1",
           "publishTimestamp": 1797326886,
           "source": {
