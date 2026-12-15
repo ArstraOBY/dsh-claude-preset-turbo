@@ -174,6 +174,7 @@ $env:ELECTRON_RUN_AS_NODE='1'
 
 - 监听 `system-prompt/assemble` 瀑布，在 `next()` 之后改写；因此即使 persona 被复制或搬迁到别的段落名，改写仍然生效。
 - 只处理 `agentPresets.composedPreset(agent.ctx) === 'claude-code'` 的装配；取不到预设绑定时退回按 persona 原文识别。
+- 路由段是**契约完整的提示词段**：除 `name` / `text` / `interpolate` 外必须带有限数值 `order`（取 persona 的 `order` 加 1，persona 缺失时回落到出厂放置值）。DSH 会把每个装配段写进 `system/message` 的 `source.sections[]`，而会话日志只接受可无损 JSON 序列化的载荷；缺 `order` 会落成 `order: undefined`，整轮在首个请求前就以 `session event "system/message" carries non-JSON-serializable data` 失败。
 - 补齐技能注册在每个 Claude Code 代理的 `agent.ctx` 上，随代理释放一起回收；插件卸载时统一清理。
 - 浏览器半边通过 `window.__ModuleLoader__.load({ id, factory })` 把自己注册进 `settings.section`（id `claude-turbo`，label `Claude Turbo`，order 18）与 `settings.section.icon`（同 id 的「CT」字母标，Claude 橙色 `#d97757`）。
 - 前置检查走 Host 的 `pluginInventory/list` 远程接口（浏览器侧 `ctx.inject(['remote.pluginInventory'], …)`）：先看 `agentPresets` 里有没有 `claude-code`，没有预设名册时退回看 Loader 行的模块 specifier（`dsh-claude-preset` 或它的子路径，绝不会把这个 `-turbo` 包自身算进去）。命中缺失才在 `shell.overlay` 里挂一次提醒，确认状态写回 `noticeAcknowledged`。

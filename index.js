@@ -39,6 +39,20 @@ const CLAUDE_MARKER = 'You are an agent working with the user toward their goals
 const PRESET_PACKAGE = 'dsh-claude-preset'
 const SCHEMA_PACKAGE = '@deepseek-ai/schemastery'
 
+/**
+ * Placement of the addendum section, expressed relative to the persona.
+ *
+ * DSH persists every assembled section as a `system/message` record whose
+ * `source.sections[]` entries carry `{ name, order, state, contentIndex }`, and
+ * the session log only accepts losslessly JSON-serializable payloads. A section
+ * without a finite `order` therefore fails the append with
+ * `session event "system/message" carries non-JSON-serializable data` and the
+ * whole turn dies before the first request. The assembly pipeline also sorts by
+ * `a.order - b.order`, so the value is load-bearing rather than cosmetic.
+ */
+const ADDENDUM_ORDER_STEP = 1
+const DEFAULT_PERSONA_ORDER = 0
+
 const schemaModule = await loadSchema()
 const z = schemaModule.default ?? schemaModule
 
@@ -119,17 +133,9 @@ export function apply(ctx, config) {
       return { ...presented, sections: transformed }
     }
 
-    const anchor = transformed.findIndex((entry) => entry.name === PERSONA_SECTION)
-    const at = anchor === -1 ? 0 : anchor + 1
-    // DSH 0.3 snapshots every session event as lossless JSON, so a section record
-    // carrying `order: undefined` fails the append with
-    // `session event "system/message" carries non-JSON-serializable data`.
-    // The addendum keeps the anchor section's order and relies on the stable sort
-    // to stay directly after it.
-    const anchorOrder = anchor === -1 ? undefined : transformed[anchor]?.order
     const section = {
       name: ADDENDUM_SECTION,
-      order: typeof anchorOrder === 'number' && Number.isFinite(anchorOrder) ? Math.trunc(anchorOrder) : 0,
+      order: addendumOrder(persona),
       text: buildAddendum({
         skillName: live.skillName,
         shipSkill: live.skill,
@@ -137,6 +143,8 @@ export function apply(ctx, config) {
       }),
       interpolate: false,
     }
+    const anchor = transformed.findIndex((entry) => entry.name === PERSONA_SECTION)
+    const at = anchor === -1 ? 0 : anchor + 1
     return {
       ...presented,
       sections: [...transformed.slice(0, at), section, ...transformed.slice(at)],
@@ -418,6 +426,25 @@ function isClaudeScope(root, context, sections) {
   const preset = presetOf(root, context?.agent?.ctx)
   if (preset !== undefined) return preset === PRESET_ID
   return sections.some((section) => typeof section.text === 'string' && section.text.includes(CLAUDE_MARKER))
+}
+
+/**
+ * Placement for the addendum: immediately after the persona, expressed as a
+ * finite number so the host can sort it and persist it.
+ *
+ * The persona is a normal registry section, so its `order` comes from the
+ * host's own placement table. Reusing that value plus one keeps the addendum
+ * adjacent to the persona without hardcoding a deployment-specific constant,
+ * and a persona that is absent (a copied or renamed contribution) falls back to
+ * the shipped persona placement.
+ *
+ * @param persona - the assembled persona section, when one is present.
+ * @returns a finite section order.
+ */
+function addendumOrder(persona) {
+  const personaOrder = persona?.order
+  const base = Number.isFinite(personaOrder) ? personaOrder : DEFAULT_PERSONA_ORDER
+  return base + ADDENDUM_ORDER_STEP
 }
 
 /**

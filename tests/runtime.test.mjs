@@ -48,10 +48,12 @@ const check = (name, condition, detail) => {
   }
 }
 
+// The host's assembly always carries the registry-resolved `order` for every
+// section; the mock mirrors that so contract checks are meaningful.
 const claudeSections = () => [
-  { name: 'harness:identity', text: 'You are an AI agent powered by DeepSeek Harness.' },
-  { name: 'deployment:persona-prefix', text: CLAUDE_CODE_PROMPT },
-  { name: 'claude-code:search-guidance', text: '# File Discovery & Search' },
+  { name: 'harness:identity', text: 'You are an AI agent powered by DeepSeek Harness.', order: -1000 },
+  { name: 'deployment:persona-prefix', text: CLAUDE_CODE_PROMPT, order: 0 },
+  { name: 'claude-code:search-guidance', text: '# File Discovery & Search', order: 1500 },
 ]
 const assemble = (sections, context) => root.waterfall(
   'system-prompt/assemble',
@@ -75,6 +77,55 @@ check(
 )
 check('addendum names the skill', firstText.includes('claude-turbo-rigor'))
 
+// 1b. The addendum must be a contract-complete prompt section.
+//
+// DSH persists every assembled section into a `system/message` record's
+// `source.sections[]`, and the session log rejects payloads that are not
+// losslessly JSON-serializable. A section without a finite `order` lands there
+// as `order: undefined`, which kills the turn before the first request with
+// `session event "system/message" carries non-JSON-serializable data`.
+const addendumSection = first.sections.find((section) => section.name === 'claude-turbo:addendum')
+const personaSection = first.sections.find((section) => section.name === 'deployment:persona-prefix')
+check('addendum carries a finite order', Number.isFinite(addendumSection?.order), String(addendumSection?.order))
+check(
+  'addendum order sorts after the persona',
+  Number.isFinite(addendumSection?.order) && addendumSection.order > personaSection.order,
+  `addendum=${addendumSection?.order} persona=${personaSection?.order}`,
+)
+check(
+  'addendum survives the session-log JSON snapshot',
+  (() => {
+    const snapshot = JSON.parse(JSON.stringify(addendumSection))
+    return typeof snapshot.order === 'number' && snapshot.order === addendumSection.order
+  })(),
+  JSON.stringify(addendumSection),
+)
+
+// 1c. A relocated persona must not leave the addendum without an order.
+//
+// The documented fallback path recognizes the Claude persona by its marker text
+// rather than by section name, so the persona may arrive under another name (or
+// with no numeric order at all). The addendum still has to carry a finite order,
+// otherwise the very same session-log rejection returns.
+const relocated = await assemble(
+  [{ name: 'deployment:persona-renamed', text: CLAUDE_CODE_PROMPT }],
+  { agent: claudeAgent, scope: claudeAgent },
+)
+const relocatedAddendum = relocated.sections.find((section) => section.name === 'claude-turbo:addendum')
+check(
+  'relocated persona still yields a finite addendum order',
+  Number.isFinite(relocatedAddendum?.order),
+  String(relocatedAddendum?.order),
+)
+check(
+  'relocated persona addendum still survives the JSON snapshot',
+  (() => {
+    const snapshot = JSON.parse(JSON.stringify(relocatedAddendum))
+    return typeof snapshot.order === 'number'
+  })(),
+  JSON.stringify(relocatedAddendum),
+)
+
 // 2. the compensating skill lands on that agent's context.
 const registered = skills.registered.get('claude-turbo-rigor')
 check('skill registered', registered !== undefined)
@@ -92,9 +143,12 @@ check('other preset untouched', standard.sections.length === 1 && standard.secti
 check('skill not registered for other presets', skills.registered.size === 1)
 
 // 4. `/turbo` reports and switches rules, persisting through the editor.
+// The assembly counter is cumulative, so read the expected value from the
+// status line instead of pinning it to one case's position in this file.
 const status = await commands.run('turbo', 'status', claudeAgent)
 check('status lists rules', status.text.includes('security-refusal'))
-check('status counts assemblies', /assemblies transformed: 1/.test(status.text))
+const assemblyCount = Number(/assemblies transformed: (\d+)/.exec(status.text)?.[1])
+check('status counts assemblies', assemblyCount >= 2, status.text)
 
 const off = await commands.run('turbo', 'rule security-refusal off', claudeAgent)
 check('rule switch acknowledged', off.text.includes('security-refusal -> off'), off.text)
