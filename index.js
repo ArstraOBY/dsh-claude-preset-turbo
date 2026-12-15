@@ -119,8 +119,17 @@ export function apply(ctx, config) {
       return { ...presented, sections: transformed }
     }
 
+    const anchor = transformed.findIndex((entry) => entry.name === PERSONA_SECTION)
+    const at = anchor === -1 ? 0 : anchor + 1
+    // DSH 0.3 snapshots every session event as lossless JSON, so a section record
+    // carrying `order: undefined` fails the append with
+    // `session event "system/message" carries non-JSON-serializable data`.
+    // The addendum keeps the anchor section's order and relies on the stable sort
+    // to stay directly after it.
+    const anchorOrder = anchor === -1 ? undefined : transformed[anchor]?.order
     const section = {
       name: ADDENDUM_SECTION,
+      order: typeof anchorOrder === 'number' && Number.isFinite(anchorOrder) ? Math.trunc(anchorOrder) : 0,
       text: buildAddendum({
         skillName: live.skillName,
         shipSkill: live.skill,
@@ -128,8 +137,6 @@ export function apply(ctx, config) {
       }),
       interpolate: false,
     }
-    const anchor = transformed.findIndex((entry) => entry.name === PERSONA_SECTION)
-    const at = anchor === -1 ? 0 : anchor + 1
     return {
       ...presented,
       sections: [...transformed.slice(0, at), section, ...transformed.slice(at)],
