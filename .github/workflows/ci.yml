@@ -1,0 +1,94 @@
+# Continuous integration for dsh-claude-preset-turbo.
+#
+# The plugin has no runtime dependencies of its own beyond a peer-resolved
+# @deepseek-ai/schemastery, and two of its checks depend on that layout:
+#
+# - tests/link-load.test.mjs asserts the plugin directory carries NO
+#   node_modules of its own, because a plugin-local copy would make its
+#   "schema resolved from the profile tree" check meaningless.
+# - tests/runtime.test.mjs and tests/selftest.mjs need an installed
+#   @deepseek-ai/schemastery and a copy of dsh-claude-preset to read the
+#   shipped prompt from.
+#
+# So dependencies are installed OUTSIDE the checkout, under a sibling
+# directory, and handed to the tests through TURBO_SCHEMA_DIR plus a positional
+# package path. Running `npm install` inside the repository would silently break
+# the link-load check.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The manifest declares engines.node >=20; 20 is the floor and 24 is the
+        # runtime DSH ships, so both ends of the supported range are covered.
+        node: [20, 24]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Install test dependencies outside the checkout
+        run: |
+          # Kept out of the repository so the plugin directory stays free of
+          # node_modules; link-load.test.mjs depends on that.
+          npm install --prefix "$RUNNER_TEMP/turbo-deps" --no-audit --no-fund \
+            @deepseek-ai/schemastery \
+            dsh-claude-preset@1.0.4
+
+      - name: Run the dependency-free checks
+        run: |
+          node tests/client.test.mjs
+          node tests/notice.test.mjs
+
+      - name: Check the rule table against the installed preset
+        run: |
+          node tests/selftest.mjs "$RUNNER_TEMP/turbo-deps/node_modules/dsh-claude-preset"
+
+      - name: Run the apply() simulation
+        env:
+          TURBO_SCHEMA_DIR: ${{ runner.temp }}/turbo-deps/node_modules/@deepseek-ai/schemastery
+        run: |
+          node --import ./tests/peer-loader.mjs tests/runtime.test.mjs \
+            "$RUNNER_TEMP/turbo-deps/node_modules/dsh-claude-preset"
+
+      - name: Run the link-install regression
+        env:
+          TURBO_SCHEMA_DIR: ${{ runner.temp }}/turbo-deps/node_modules/@deepseek-ai/schemastery
+        run: |
+          node tests/link-load.test.mjs
+
+      - name: Verify the package manifest packs cleanly
+        run: |
+          npm pack --dry-run --json > "$RUNNER_TEMP/pack.json"
+          node -e '
+            const report = require(process.env.RUNNER_TEMP + "/pack.json")[0];
+            const files = report.files.map((entry) => entry.path);
+            const required = ["index.js", "client.js", "rules.js", "skill-text.js", "cordis.patch.yml", "README.md", "LICENSE"];
+            const missing = required.filter((name) => !files.includes(name));
+            if (missing.length > 0) {
+              console.error("missing from the packed tarball:", missing.join(", "));
+              process.exit(1);
+            }
+            if (files.some((name) => name.startsWith("tests/"))) {
+              console.error("tests must stay out of the published package");
+              process.exit(1);
+            }
+            console.log(`packed ${files.length} files, ${report.entryCount} entries`);
+          '

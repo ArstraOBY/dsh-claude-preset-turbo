@@ -1,0 +1,133 @@
+# Publish dsh-claude-preset-turbo to npm through Trusted Publishing (OIDC).
+#
+# There is no NPM_TOKEN here on purpose. The job exchanges a short-lived GitHub
+# OIDC token for a registry credential, so no long-lived secret exists to leak
+# and no one-time code is needed at release time.
+#
+# Prerequisites, both one-time and both required before this workflow can
+# publish (see docs/PUBLISHING.md):
+#   1. The npm package must already exist on the registry.
+#   2. The repository must be registered as a trusted publisher for it:
+#        npm trust github dsh-claude-preset-turbo \
+#          --file release.yml \
+#          --repo ArstraOBY/dsh-claude-preset-turbo \
+#          --allow-publish
+#      That command needs account-level 2FA; a bypass-2FA token cannot run it.
+#
+# The version is taken from package.json, so a release is: bump the version,
+# commit, then push a matching vX.Y.Z tag.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  # Tag pushes cannot be replayed, so keep a manual entry point for a retry
+  # after a transient failure.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish (for example v1.0.3)
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve the tag being released
+        id: ref
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.tag }}
+
+      - name: Set up Node for trusted publishing
+        uses: actions/setup-node@v4
+        with:
+          # Trusted publishing needs npm >= 11.5.1; Node 24 ships a suitable npm.
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Make sure the toolchain supports OIDC publishing
+        run: |
+          node --version
+          npm --version
+          node -e '
+            const [major, minor] = require("node:child_process")
+              .execSync("npm --version").toString().trim().split(".").map(Number);
+            if (major < 11 || (major === 11 && minor < 5)) {
+              console.error(`npm ${major}.${minor} is too old for trusted publishing; need >= 11.5.1`);
+              process.exit(1);
+            }
+          '
+
+      - name: Check the tag matches package.json
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "v$VERSION" != "${{ steps.ref.outputs.tag }}" ]; then
+            echo "tag ${{ steps.ref.outputs.tag }} does not match package.json version $VERSION" >&2
+            exit 1
+          fi
+          echo "releasing $VERSION"
+
+      - name: Refuse to republish an existing version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "dsh-claude-preset-turbo@$VERSION" version >/dev/null 2>&1; then
+            echo "dsh-claude-preset-turbo@$VERSION already exists on npm; nothing to do" >&2
+            exit 1
+          fi
+          echo "$VERSION is not on the registry yet"
+
+      - name: Install test dependencies outside the checkout
+        run: |
+          # Kept out of the repository: link-load.test.mjs asserts the plugin
+          # directory has no node_modules of its own.
+          npm install --prefix "$RUNNER_TEMP/turbo-deps" --no-audit --no-fund \
+            @deepseek-ai/schemastery \
+            dsh-claude-preset@1.0.4
+
+      - name: Gate the release on the test suite
+        env:
+          TURBO_SCHEMA_DIR: ${{ runner.temp }}/turbo-deps/node_modules/@deepseek-ai/schemastery
+        run: |
+          node tests/client.test.mjs
+          node tests/notice.test.mjs
+          node tests/selftest.mjs "$RUNNER_TEMP/turbo-deps/node_modules/dsh-claude-preset"
+          node --import ./tests/peer-loader.mjs tests/runtime.test.mjs \
+            "$RUNNER_TEMP/turbo-deps/node_modules/dsh-claude-preset"
+          node tests/link-load.test.mjs
+
+      - name: Publish with provenance
+        # No NODE_AUTH_TOKEN and no --otp: the registry trusts this workflow
+        # through OIDC instead.
+        run: npm publish --access public --provenance
+
+      - name: Confirm the registry now serves this version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          # Staged publishing shows a placeholder for a moment before the real
+          # version becomes visible, so poll instead of failing on the first read.
+          for attempt in $(seq 1 30); do
+            PUBLISHED=$(npm view dsh-claude-preset-turbo version 2>/dev/null || echo "")
+            if [ "$PUBLISHED" = "$VERSION" ]; then
+              echo "registry latest is $VERSION"
+              exit 0
+            fi
+            echo "attempt $attempt: registry latest is '${PUBLISHED:-<none>}', waiting..."
+            sleep 10
+          done
+          echo "timed out waiting for $VERSION to become the registry latest" >&2
+          exit 1
