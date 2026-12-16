@@ -54,6 +54,7 @@ jobs:
 
       - name: Run the dependency-free checks
         run: |
+          node tests/release-workflow.test.mjs
           node tests/client.test.mjs
           node tests/notice.test.mjs
 

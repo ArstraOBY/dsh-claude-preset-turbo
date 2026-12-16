@@ -70,16 +70,25 @@ git push origin v1.0.3
 `release.yml` 会依次：
 
 1. 校验标签与 `package.json` 版本一致
-2. 拒绝重复发布已存在的版本
+2. 检查该版本是否已在 npm 上（在则跳过发布，但仍继续后面的打包与 Release）
 3. 跑完整测试套件（不通过就不发布）
 4. `npm publish --access public --provenance`（OIDC，无需令牌）
-5. 轮询 registry 直到该版本成为 `latest`（staged 放行有延迟，最多等 5 分钟）
+5. `npm pack` 打包，并额外复制一份固定名 `dsh-claude-preset-turbo.tgz`
+6. 创建或更新 GitHub Release，附上带版本号与固定名两个 `.tgz`
+7. 轮询 registry 直到该版本成为 `latest`（staged 放行有延迟，最多等 5 分钟）
+
+固定名那份是给市场目录用的：`catalog-entry.yml` 里的
+`releases/latest/download/dsh-claude-preset-turbo.tgz` 必须指向最新一次发布，
+否则市场安装会一直拿到旧版本。所以每次发版都必须重建这两个附件。
 
 ### 发布失败要重试
 
 标签不能重推，所以工作流留了手动入口：
 
 GitHub → **Actions** → **Release** → **Run workflow** → 填入已存在的标签（如 `v1.0.3`）。
+
+第 2 步的「已存在」检查让重跑有意义：npm 上已有该版本时发布会跳过，
+但打包与 Release 步骤照常执行，因此「发布成功但 Release 没建出来」这种半成品可以用重跑补齐。
 
 ---
 

@@ -31,7 +31,9 @@ on:
         required: true
 
 permissions:
-  contents: read
+  # `contents: write` is for the GitHub Release page and its tarball assets;
+  # `id-token: write` is what lets npm trust this workflow instead of a token.
+  contents: write
   id-token: write
 
 jobs:
@@ -82,14 +84,21 @@ jobs:
           fi
           echo "releasing $VERSION"
 
-      - name: Refuse to republish an existing version
+      # A hard failure here would make a retry impossible: the tag cannot be
+      # replayed, and a run that died after publishing would then refuse to
+      # finish its own Release page. Reporting the fact lets the publish step
+      # skip while the packaging and Release steps still run.
+      - name: Check whether this version is already on npm
+        id: npmcheck
         run: |
           VERSION=$(node -p "require('./package.json').version")
           if npm view "dsh-claude-preset-turbo@$VERSION" version >/dev/null 2>&1; then
-            echo "dsh-claude-preset-turbo@$VERSION already exists on npm; nothing to do" >&2
-            exit 1
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "dsh-claude-preset-turbo@$VERSION is already on npm; publish will be skipped"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "$VERSION is not on the registry yet"
           fi
-          echo "$VERSION is not on the registry yet"
 
       - name: Install test dependencies outside the checkout
         run: |
@@ -103,6 +112,7 @@ jobs:
         env:
           TURBO_SCHEMA_DIR: ${{ runner.temp }}/turbo-deps/node_modules/@deepseek-ai/schemastery
         run: |
+          node tests/release-workflow.test.mjs
           node tests/client.test.mjs
           node tests/notice.test.mjs
           node tests/selftest.mjs "$RUNNER_TEMP/turbo-deps/node_modules/dsh-claude-preset"
@@ -113,7 +123,38 @@ jobs:
       - name: Publish with provenance
         # No NODE_AUTH_TOKEN and no --otp: the registry trusts this workflow
         # through OIDC instead.
+        if: ${{ steps.npmcheck.outputs.exists != 'true' }}
         run: npm publish --access public --provenance
+
+      - name: Package the release tarball
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          npm pack --pack-destination .
+          VERSIONED="dsh-claude-preset-turbo-$VERSION.tgz"
+          if [ ! -f "$VERSIONED" ]; then
+            echo "npm pack did not produce $VERSIONED" >&2
+            exit 1
+          fi
+          # The market's catalog entry links
+          # releases/latest/download/dsh-claude-preset-turbo.tgz, so every
+          # release also carries a stable-name copy beside the versioned one.
+          cp "$VERSIONED" "dsh-claude-preset-turbo.tgz"
+          echo "TARBALL_VERSIONED=$VERSIONED" >> "$GITHUB_ENV"
+          echo "TARBALL_STABLE=dsh-claude-preset-turbo.tgz" >> "$GITHUB_ENV"
+
+      - name: Create or update the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.ref.outputs.tag }}"
+          # A retry after a partial failure finds the release already there, so
+          # upload with --clobber instead of failing on the existing assets.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$TARBALL_VERSIONED" "$TARBALL_STABLE" --clobber
+          else
+            gh release create "$TAG" "$TARBALL_VERSIONED" "$TARBALL_STABLE" \
+              --title "dsh-claude-preset-turbo $TAG" --generate-notes
+          fi
 
       - name: Confirm the registry now serves this version
         run: |
