@@ -181,6 +181,10 @@ $env:ELECTRON_RUN_AS_NODE='1'
 - `@deepseek-ai/schemastery` 不写成静态 import：`link:` 安装会把它解析成真实路径，从档案目录之外去找 `node_modules` 必然落空，模块在启动阶段就抛 `ERR_MODULE_NOT_FOUND`，插件行随之没有 Host fiber。`index.js` 因此先试裸 import（npm 安装走这条，和 Host 用同一份实例），失败后按 `import.meta.url`、`DSH_PROFILE_DIR`、当前目录、DSH 安装目录（`resources/app.asar/dsh`、`resources/app/dsh`）依次解析，再读清单里的 `exports['.'].import` / `module` / `main` 动态载入；全都落空时抛出写明包名、试过的根和 `pnpm install` 补救办法的错误。
 - 不写预设包、不改 `dsh-claude-preset` 的任何文件。
 
+## 发布
+
+发布流程、Trusted Publishing 配置与常见问题见 [docs/PUBLISHING.md](docs/PUBLISHING.md)。
+
 ## 验证
 
 ```powershell
