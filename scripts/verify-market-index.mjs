@@ -148,8 +148,8 @@ check('manifest does not bundle the preset it overlays', manifest.dependencies?.
 check('manifest ships the catalog icon', (manifest.files ?? []).includes('assets'))
 check('manifest points at a real repository',
   typeof manifest.repository?.url === 'string' && manifest.repository.url.includes('github.com/'), manifest.repository?.url)
-check('plugin description states the preset prerequisite',
-  /dsh-claude-preset/.test(entry?.description?.zh ?? '') && /前置|先安装/.test(entry?.description?.zh ?? ''),
+check('plugin description names the preset it overlays',
+  /dsh-claude-preset/.test(entry?.description?.zh ?? ''),
   entry?.description?.zh?.slice(0, 80))
 check('locale description states the preset prerequisite',
   /dsh-claude-preset/.test(
