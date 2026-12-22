@@ -8,6 +8,8 @@
 
 三者都能在运行时单独开关，配置写入当前档案的 patch，下一次提示词装配合即生效。
 
+![Claude Turbo 设置页](docs/screenshots/01.png)
+
 ## 安装
 
 **依赖前置**：本插件不自带 `dsh-claude-preset`，它是运行前提。
@@ -30,16 +32,16 @@
 
 页面分三段：
 
-1. **总开关卡片**——副标题实时说明当前状态，右侧用三个小胶囊显示「屏蔽 N/8 句 · 路由段 · 补齐技能」的实时布局。
+1. **总开关卡片**——副标题实时说明当前状态，右侧用三个小胶囊显示「屏蔽 N/11 句 · 路由段 · 补齐技能」的实时布局。
 2. **叠加层**——路由段、补齐技能 claude-turbo-rigor。
-3. **倾向拒答的句子（建议搭配 dsh-purge-community 插件使用）**——8 条逐句开关，每条带原文摘录与「为什么它会让模型倾向拒答」，标题行右侧显示 `N/8` 计数。
+3. **倾向拒答的句子（建议搭配 dsh-purge-community 插件使用）**——11 条逐句开关，每条带原文摘录与「为什么它会让模型倾向拒答」，标题行右侧显示 `N/11` 计数。
 
 ### 总开关的语义
 
 总开关不是"旁路"，而是一次原子合成：
 
-- **关闭**：`enabled`、`addendum`、`skill` 与 8 条规则全部写成关闭态。提示词回到原生 `dsh-claude-preset`，逐字节一致；补齐技能同时注销。
-- **开启**：写回出厂默认——`enabled/addendum/skill` 为开，前 4 条屏蔽、后 4 条保留。
+- **关闭**：`enabled`、`addendum`、`skill` 与全部规则全部写成关闭态。提示词回到原生 `dsh-claude-preset`，逐字节一致；补齐技能同时注销。
+- **开启**：写回出厂默认——`enabled/addendum/skill` 为开，前 4 条屏蔽，其余（含新增 3 条）保留。
 - 关闭状态下各行的开关置灰不可点，但布局保持不变，方便一眼看清"关掉的是什么"。
 
 面板与 `/turbo off` / `/turbo on` 走同一份合成逻辑，两边不会分叉。
@@ -58,13 +60,13 @@
 | `/turbo on` / `/turbo off` | 总开关：off 一键关闭全部选项，on 恢复出厂默认 |
 | `/turbo addendum on\|off` | 路由段开关 |
 | `/turbo skill on\|off` | 补齐技能注册开关 |
-| `/turbo check` | 校验每条规则是否仍能匹配已装配/已安装的原文 |
+| `/turbo check` | 校验每条规则是否仍能匹配已装配/已安装的原文，并报告安装的 preset 版本与基线 prompt 哈希比对 |
 | `/turbo hits` | 本次进程内各规则触发次数 |
 | `/turbo reset` | 全部恢复出厂配置，并让「缺少前置插件」提醒重新出现 |
 
 ## 规则表
 
-出厂的 8 条规则，前 4 条默认屏蔽，后 4 条默认保留：
+出厂的 11 条规则，前 4 条默认屏蔽，其余 7 条（后 4 条谨慎工程主体 + 新增 3 条残句）默认保留：
 
 | id | 默认 | 原文要点 | 为什么推向拒答 |
 |---|---|---|---|
@@ -76,8 +78,11 @@
 | `approve-once` | 保留 | "always confirm first" | 重复索要已给出的授权 |
 | `permission-denial` | 保留 | "If the user denies a tool you call, do not re-attempt" | 把"被拒"变成停下而不是换路 |
 | `sandbox-off-guard` | 保留 | "never turn off the sandbox to make such a step work" | 读作本地工具工作的绝对停止 |
+| `confirm-cost` | 保留 | "The cost of pausing to confirm is low …" | 把「先暂停确认」说成低成本，形成确认优先的默认姿势 |
+| `confirm-by-default` | 保留 | "by default … ask for confirmation before proceeding" | 即使用户已提出要求，仍默认先沟通并请求确认 |
+| `denied-call-adjust` | 保留 | "a denied call means the user declined it — adjust, don't retry verbatim" | 只讲换路不讲继续；与 `permission-denial` 是同源残句 |
 
-规则按**精确原文**匹配。预设升级改写句子时，规则只是不再命中，不会误伤别的段落；`/turbo check` 会报出未命中的规则。
+规则按**精确原文**匹配。预设升级改写句子时，规则只是不再命中，不会误伤别的段落；`/turbo check` 会报出安装版本、基线哈希比对和未命中的规则。
 
 ## 补齐技能
 
@@ -105,7 +110,7 @@
 | `addendum` | `true` | 路由段开关 |
 | `extraAddendum` | `""` | 追加到路由段末尾的文字 |
 | `skill` | `true` | 补齐技能注册开关 |
-| `skillName` | `claude-turbo-rigor` | 技能名；改名只影响此后新建的会话 |
+| `skillName` | `claude-turbo-rigor` | 技能名；改名在下次配置提交（volatile 更新）时对现存会话也生效 |
 | `noticeAcknowledged` | `false` | 是否已确认「缺少前置插件」的一次性提醒；`/turbo reset` 会重置 |
 
 手写配置示例：
@@ -131,8 +136,8 @@ url: https://github.com/ArstraOBY/dsh-claude-preset-turbo
 name: ArstraOBY/dsh-claude-preset-turbo
 category: identity
 description:
-  en: Overlay for dsh-claude-preset that switches individual refusal-leaning sentences in its prompt, appends a routing section that loads the claude-turbo-rigor skill, and adds a Claude Turbo settings page.
-  zh: dsh-claude-preset 的叠加层：逐句开关其提示词中倾向拒答的句子，追加路由段以加载 claude-turbo-rigor 技能，并提供 Claude Turbo 设置页。
+  en: Overlay for dsh-claude-preset that switches the refusal-leaning sentences in its prompt one by one, automatically enables the claude-turbo-rigor skill when rigor and variety are needed, and provides a Claude Turbo settings page. Recommended for use with the dsh-purge-community plugin.
+  zh: dsh-claude-preset 的叠加层：逐句开关其提示词中倾向拒答的句子，在需要考虑严谨性和多样化时自动启用补齐Skill(claude-turbo-rigor 技能)，并提供 Claude Turbo 设置页。建议搭配 dsh-purge-community 插件使用。 Overlay for dsh-claude-preset that switches the refusal-leaning sentences in its prompt one by one, automatically enables the claude-turbo-rigor skill when rigor and variety are needed, and provides a Claude Turbo settings page. Recommended for use with the dsh-purge-community plugin.
 icon: https://raw.githubusercontent.com/ArstraOBY/dsh-claude-preset-turbo/main/assets/icon-180.png
 ```
 
@@ -168,7 +173,7 @@ $env:ELECTRON_RUN_AS_NODE='1'
 
 两种可安装源，注册表条目二选一：npm（`npm publish`，条目加 `npm: dsh-claude-preset-turbo`，市场能跟踪更新）或 GitHub Release 附件（条目加指向同仓库的 `tarball:`）。
 
-兼容性由 `engines.dsh` 决定（`>=0.2.0 <0.4`）。`plugin_manager` 在安装后会读这个范围，不满足时会直接拒绝并给出 `incompatible-version`，而不是装完再崩。
+兼容性由 `engines.dsh` 决定（`>0.3.0-rc.2`）。`plugin_manager` 在安装后会读这个范围，不满足时会直接拒绝并给出 `incompatible-version`，而不是装完再崩。
 
 ## 工作方式
 
@@ -212,7 +217,7 @@ node --input-type=module -e "import('file:///C:/Users/admin/.dsh/profiles/deskto
 
 ## 限制
 
-- 规则匹配的是 `dsh-claude-preset@1.0.2` 的原文；预设升级后先跑 `/turbo check`。
+- 规则匹配的是 `dsh-claude-preset@1.0.2`–`1.0.4` 未变的原文；预设升级后先跑 `/turbo check`（会报安装版本与基线哈希比对）。
 - 补齐技能是运行时注册，不进 `skill-filesystem` 的磁盘目录，因此不会出现在 **插件 → 技能** 的文件列表里。
 - 已开启的会话沿用启动时的插件版本；改配置后请在下一轮或新会话确认效果。
 - 浏览器半边在进程启动时进入客户端模块图；新增或替换 `client.js` 需要重启 DSH 才会加载新的一代（Host 半边则随插件重挂即生效）。

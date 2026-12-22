@@ -1,7 +1,7 @@
 {
   "name": "dsh-claude-preset-turbo",
-  "version": "1.0.2",
-  "description": "dsh-claude-preset 的增强叠加层：逐句开关该预设提示词里倾向拒答的句子，并追加路由说明让模型在需要严谨性/多样化时加载 claude-turbo-rigor 技能；设置里有独立的「Claude Turbo」页。依赖前置：请先安装并启用 dsh-claude-preset，并把会话预设切到 Claude Code，否则本插件不会生效。",
+  "version": "1.0.3",
+  "description": "dsh-claude-preset 的叠加层：逐句开关其提示词中倾向拒答的句子，在需要考虑严谨性和多样化时自动启用补齐Skill(claude-turbo-rigor 技能)，并提供 Claude Turbo 设置页。建议搭配 dsh-purge-community 插件使用。 Overlay for dsh-claude-preset that switches the refusal-leaning sentences in its prompt one by one, automatically enables the claude-turbo-rigor skill when rigor and variety are needed, and provides a Claude Turbo settings page. Recommended for use with the dsh-purge-community plugin.",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -51,7 +51,7 @@
   },
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.2.0 <0.4"
+    "dsh": ">0.3.0-rc.2"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": ">=3.19.0 <4"

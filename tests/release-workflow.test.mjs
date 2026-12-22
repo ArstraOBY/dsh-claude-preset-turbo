@@ -71,6 +71,12 @@ check('release gates on the tag matching package.json',
 check('CI runs this contract check', /release-workflow\.test\.mjs/.test(ci))
 check('the release suite runs this contract check', /release-workflow\.test\.mjs/.test(release))
 
+// Drift sentinel: a scheduled CI job runs the rule check against the newest
+// preset on npm, so a rewritten preset prompt surfaces without a user report.
+check('CI schedules a drift check', /^\s*schedule:/m.test(ci) && /cron:/.test(ci))
+check('CI drift job installs the latest preset and runs selftest',
+  /^\s*drift:/m.test(ci) && /dsh-claude-preset@latest/.test(ci) && /node tests\/selftest\.mjs/.test(ci))
+
 console.log(failures === 0
   ? '\nall release-workflow checks passed'
   : `\n${failures} release-workflow check(s) failed`)

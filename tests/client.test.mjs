@@ -110,7 +110,7 @@ const textOf = (nodes) => nodes.filter((node) => typeof node === 'string').join(
 
 const nodes = render()
 const switches = nodes.filter((node) => node.props && node.props.role === 'switch')
-check('renders master + 2 overlay + 8 rule switches', switches.length === 11, String(switches.length))
+check('renders master + 2 overlay + 11 rule switches', switches.length === 14, String(switches.length))
 check('defaults: master + 2 overlay + first four rules on', switches.filter((node) => node.props['data-on'] === 'true').length === 7,
   String(switches.filter((node) => node.props['data-on'] === 'true').length))
 
@@ -128,7 +128,7 @@ check('master writes four fields atomically', masterWrite?.ops?.length === 4, JS
 const opsByField = Object.fromEntries((masterWrite?.ops ?? []).map((op) => [op.path[0], op.value]))
 check('master off disables the overlay', opsByField.enabled === false && opsByField.addendum === false && opsByField.skill === false, JSON.stringify(opsByField))
 check('master off switches every rule off',
-  Object.values(opsByField.rules ?? {}).length === 8 && Object.values(opsByField.rules).every((value) => value === false),
+  Object.values(opsByField.rules ?? {}).length === 11 && Object.values(opsByField.rules).every((value) => value === false),
   JSON.stringify(opsByField.rules))
 
 form.writes.length = 0
@@ -144,10 +144,14 @@ check('master on restores the shipped four-on/four-off default',
   && onOps.rules['action-confirmation'] === false && onOps.rules['sandbox-off-guard'] === false
   && Object.values(onOps.rules).filter(Boolean).length === 4, JSON.stringify(onOps.rules))
 check('master off view still shows every rule row',
-  offNodes.filter((node) => node.props?.role === 'switch').length === 11)
+  offNodes.filter((node) => node.props?.role === 'switch').length === 14)
 check('rule switches are disabled while the master is off',
   flat(offNodes).filter((node) => node.props?.role === 'switch' && node.props['aria-label'].startsWith('屏蔽 '))
     .every((node) => node.props.disabled === true))
+
+// New rules are listed and start off, matching rules.js defaults.
+const newRuleSwitch = switches.find((node) => node.props['aria-label'] === '屏蔽 confirm-by-default')
+check('new rule rows render off by default', newRuleSwitch !== undefined && newRuleSwitch.props['data-on'] === 'false')
 
 // A rule toggle still writes only the rules field.
 form.snapshot = { status: 'ready', value: { rules: {}, enabled: true }, writable: true, revision: 7 }
@@ -159,7 +163,7 @@ check('rule toggle writes the rules field', form.writes.at(-1)?.kind === 'set' &
 // 4. Layout: grouped sections and a compact master card.
 check('page declares a master card', nodes.some((node) => node.props?.className === 'ct-master'))
 check('page groups the overlay separately', nodes.filter((node) => node.props?.className === 'ct-group').length === 2)
-check('rule rows show a count', nodes.some((node) => node.props?.className === 'ct-group-count' && node.children.join('') === '4/8'))
+check('rule rows show a count', nodes.some((node) => node.props?.className === 'ct-group-count' && node.children.join('') === '4/11'))
 check('page states the command-line equivalent', textOf(nodes).includes('/turbo rule <id>'))
 
 // Read-only and unavailable states.

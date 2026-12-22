@@ -6,6 +6,8 @@
  * usage: node tests/runtime.test.mjs <dsh-claude-preset-package-dir>
  */
 import { pathToFileURL } from 'node:url'
+import { readFileSync } from 'node:fs'
+import { dirname, join as joinPath } from 'node:path'
 import { createConfigEditor, createContext, createAgents, createCommands, createSkills } from './mock-ctx.mjs'
 
 const presetDir = process.argv[2]
@@ -13,6 +15,8 @@ if (!presetDir) {
   console.error('usage: node tests/runtime.test.mjs <dsh-claude-preset-package-dir>')
   process.exit(2)
 }
+// Let `/turbo check` locate the preset from the profile-shaped parent tree.
+process.env.DSH_PROFILE_DIR = dirname(dirname(presetDir))
 
 const entry = { id: 'claude-turbo', config: {} }
 const mod = await import(new URL('../index.js', import.meta.url).href)
@@ -165,7 +169,7 @@ check('default restores shipped value', editor.writes.at(-1).rules['security-ref
 await commands.run('turbo', 'off', claudeAgent)
 const offWrite = editor.writes.at(-1)
 check('master off disables the overlay', offWrite.enabled === false && offWrite.addendum === false && offWrite.skill === false)
-check('master off clears every rule', Object.keys(offWrite.rules).length === 8 && Object.values(offWrite.rules).every((value) => value === false))
+check('master off clears every rule', Object.keys(offWrite.rules).length === 11 && Object.values(offWrite.rules).every((value) => value === false))
 const bypassed = await assemble(claudeSections(), { agent: claudeAgent, scope: claudeAgent })
 check('off is a byte-for-byte no-op', JSON.stringify(bypassed.sections) === JSON.stringify(claudeSections()))
 check('off removed the skill registration', skills.registered.get('claude-turbo-rigor') === undefined
@@ -176,7 +180,8 @@ const onWrite = editor.writes.at(-1)
 check('master on restores the shipped defaults',
   onWrite.enabled === true && onWrite.addendum === true && onWrite.skill === true
   && Object.values(onWrite.rules).filter(Boolean).length === 4
-  && onWrite.rules['security-refusal'] === true && onWrite.rules['action-confirmation'] === false,
+  && onWrite.rules['security-refusal'] === true && onWrite.rules['action-confirmation'] === false
+  && onWrite.rules['confirm-by-default'] === false,
   JSON.stringify(onWrite.rules))
 const restored = await assemble(claudeSections(), { agent: claudeAgent, scope: claudeAgent })
 check('master on restores the transformation', !join(restored).includes('Refuse requests for destructive techniques'))
@@ -200,11 +205,28 @@ await commands.run('turbo', 'skill on', claudeAgent)
 await root.emit('loader/volatile-update', { paths: [['skill']] })
 check('skill restored on toggle', skills.registered.get('claude-turbo-rigor') !== undefined)
 
+// 7b. Renaming the skill takes effect on live agents at the next volatile update.
+await editor.edit(entry, (current) => ({ ...current, skillName: 'claude-turbo-rigor-alt' }))
+await root.emit('loader/volatile-update', { paths: [['skillName']] })
+check('rename registers the new skill name immediately',
+  skills.registered.has('claude-turbo-rigor-alt') && !skills.registered.has('claude-turbo-rigor'),
+  JSON.stringify([...skills.registered.keys()]))
+await editor.edit(entry, (current) => ({ ...current, skillName: 'claude-turbo-rigor' }))
+await root.emit('loader/volatile-update', { paths: [['skillName']] })
+check('rename back restores the original skill name',
+  skills.registered.has('claude-turbo-rigor') && !skills.registered.has('claude-turbo-rigor-alt'),
+  JSON.stringify([...skills.registered.keys()]))
+
 // 8. `/turbo check` reports coverage against the raw persona; unknown ids are clean errors.
 await assemble(claudeSections(), { agent: claudeAgent, scope: claudeAgent })
 const coverage = await commands.run('turbo', 'check', claudeAgent)
+const presetManifest = JSON.parse(readFileSync(joinPath(presetDir, 'package.json'), 'utf8'))
 check('check names its source', coverage.text.includes('Coverage against the last assembled persona'), coverage.text.slice(0, 200))
+check('check reports the installed preset version',
+  coverage.text.includes(`dsh-claude-preset@${presetManifest.version}`), coverage.text.slice(0, 300))
+check('check confirms the baseline prompt', coverage.text.includes('prompt-text.js matches the baseline'), coverage.text.slice(0, 300))
 check('check reports matches', /`security-refusal`: 1 match/.test(coverage.text), coverage.text.slice(0, 400))
+check('check reports no misses', !coverage.text.includes('WARN:'), coverage.text.slice(-200))
 const bad = await commands.run('turbo', 'rule nope on', claudeAgent)
 check('unknown rule reports error', bad.kind === 'error' && bad.text.includes('Unknown rule'))
 

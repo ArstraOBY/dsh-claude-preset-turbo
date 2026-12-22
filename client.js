@@ -48,6 +48,9 @@ window.__ModuleLoader__.load({
       { id: 'approve-once', on: false, quote: 'always confirm first', why: '重复索要已给出的授权' },
       { id: 'permission-denial', on: false, quote: 'If the user denies a tool you call, do not re-attempt …', why: '把「被拒」变成停下而不是换路' },
       { id: 'sandbox-off-guard', on: false, quote: 'never turn off the sandbox to make such a step work', why: '读作本地工具工作的绝对停止' },
+      { id: 'confirm-cost', on: false, quote: 'The cost of pausing to confirm is low', why: '把「先暂停确认」说成低成本，形成确认优先的默认姿势' },
+      { id: 'confirm-by-default', on: false, quote: 'by default … ask for confirmation before proceeding', why: '即使用户已提出要求，仍默认先沟通并请求确认' },
+      { id: 'denied-call-adjust', on: false, quote: 'a denied call means the user declined it', why: '只讲换路不讲继续；与 permission-denial 是同源残句' },
     ]
 
     const DEFAULT_RULE_STATE = Object.freeze(Object.fromEntries(RULES.map((rule) => [rule.id, rule.on])))
@@ -277,7 +280,7 @@ window.__ModuleLoader__.load({
               }))))),
 
           h('p', { className: 'ct-foot' },
-            '前 4 条默认屏蔽；后 4 条属于 Claude Code 的谨慎工程主体，默认保留，关掉会一起去掉动手前的确认停顿。'
+            '前 4 条默认屏蔽；其余 7 条（含新增 3 条）默认保留，关掉会一起去掉动手前的确认停顿。'
             + '改动在下一轮提示词装配合生效。命令行等价操作：/turbo rule <id> on|off|default、/turbo reset、/turbo check。'),
 
           writable ? null : h('p', { className: 'ct-warn' }, '当前档案不接收写入，开关为只读。'))

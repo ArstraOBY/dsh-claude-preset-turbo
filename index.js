@@ -16,6 +16,7 @@
  */
 
 import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -23,6 +24,7 @@ import {
   buildAddendum,
   countOccurrences,
   DEFAULT_RULES,
+  PRESET_BASELINE,
   resolveToggles,
   transformText,
 } from './rules.js'
@@ -153,21 +155,25 @@ export function apply(ctx, config) {
 
   // --- compensating skill -------------------------------------------------
 
-  /** @type {Map<object, () => void>} */
-  const skillDisposers = new Map()
+  /** @type {Map<object, { name: string, dispose: () => void }>} */
+  const skillRegistrations = new Map()
 
   const reconcileAgent = (agent) => {
     const live = readConfig()
     const wanted = live.enabled && live.skill
-    const existing = skillDisposers.get(agent)
+    const existing = skillRegistrations.get(agent)
     if (!wanted) {
       if (existing !== undefined) {
-        skillDisposers.delete(agent)
-        safeDispose(existing)
+        skillRegistrations.delete(agent)
+        safeDispose(existing.dispose)
       }
       return
     }
-    if (existing !== undefined) return
+    if (existing !== undefined && existing.name === live.skillName) return
+    if (existing !== undefined) {
+      skillRegistrations.delete(agent)
+      safeDispose(existing.dispose)
+    }
     const agentCtx = agent?.ctx
     if (agentCtx === undefined || typeof agentCtx.get !== 'function') return
     if (!isClaudeAgent(ctx, agentCtx)) return
@@ -181,12 +187,15 @@ export function apply(ctx, config) {
         source: 'runtime',
         invocation: { modelInvocable: true, userInvocable: true },
       }), 'claude-turbo.skill()')
-      skillDisposers.set(agent, () => {
-        try {
-          dispose()
-        } catch {
-          // The agent scope may already be unwound.
-        }
+      skillRegistrations.set(agent, {
+        name: live.skillName,
+        dispose: () => {
+          try {
+            dispose()
+          } catch {
+            // The agent scope may already be unwound.
+          }
+        },
       })
     } catch (error) {
       ctx.logger.warn(`claude-turbo: failed to register skill for one agent: ${String(error)}`)
@@ -204,10 +213,10 @@ export function apply(ctx, config) {
       reconcileAgent(agent)
     })
     agentsCtx.on('agent/disposed', ({ agent }) => {
-      const dispose = skillDisposers.get(agent)
-      if (dispose === undefined) return
-      skillDisposers.delete(agent)
-      safeDispose(dispose)
+      const registration = skillRegistrations.get(agent)
+      if (registration === undefined) return
+      skillRegistrations.delete(agent)
+      safeDispose(registration.dispose)
     })
     queueMicrotask(() => {
       reconcileAll()
@@ -221,8 +230,8 @@ export function apply(ctx, config) {
   })
 
   ctx.effect(() => () => {
-    for (const dispose of skillDisposers.values()) safeDispose(dispose)
-    skillDisposers.clear()
+    for (const registration of skillRegistrations.values()) safeDispose(registration.dispose)
+    skillRegistrations.clear()
   }, 'claude-turbo.skill-cleanup')
 
   // --- `/turbo` command ---------------------------------------------------
@@ -523,39 +532,63 @@ function renderRules(toggles) {
 }
 
 /**
- * Verify that every rule still matches the effective persona text.
+ * Verify that every rule still matches the effective persona text, and report
+ * the installed preset version against the verified baseline.
  *
  * The live assembly is the authority: the persona section is whatever the preset
  * contributed this process. Reading the package source is a fallback for a fresh
- * process where no step has been assembled yet.
+ * process where no step has been assembled yet. The baseline comparison catches
+ * a preset release that rewrites the prompt before a rule actually misses.
  *
  * @param state - telemetry holder carrying the last assembled persona.
- * @returns markdown text describing the match counts.
+ * @returns markdown text describing the match counts and baseline state.
  */
 function renderCheck(state) {
-  const promptText = state.personaText ?? readPresetPrompt()
+  const installed = readInstalledPreset()
+  const promptText = state.personaText ?? installed?.source
   if (promptText === undefined) {
     return `No Claude persona has been assembled in this process yet, and ${PRESET_PACKAGE} cannot be located from this install. Ask once, then run /turbo check again.`
   }
   const source = state.personaText === undefined ? 'installed package source' : 'last assembled persona'
-  const lines = DEFAULT_RULES.map((rule) => {
+  const lines = [`Coverage against the ${source}:`]
+
+  if (installed === undefined) {
+    lines.push(`- installed preset: ${PRESET_PACKAGE} not located from this install (verified baseline ${PRESET_BASELINE.verifiedVersion})`)
+  } else {
+    const versionNote = installed.version === PRESET_BASELINE.verifiedVersion
+      ? `verified baseline ${PRESET_BASELINE.verifiedVersion}`
+      : `verified baseline ${PRESET_BASELINE.verifiedVersion} — version changed, review the rules`
+    const promptHash = createHash('sha256').update(installed.source).digest('hex')
+    const hashNote = promptHash === PRESET_BASELINE.promptSourceSha256
+      ? 'prompt-text.js matches the baseline'
+      : 'prompt-text.js differs from the baseline — review the rules'
+    lines.push(`- installed preset: ${PRESET_BASELINE.packageName}@${installed.version ?? 'unknown'} (${versionNote}); ${hashNote}`)
+  }
+
+  const misses = []
+  for (const rule of DEFAULT_RULES) {
     const count = countOccurrences(promptText, rule.find)
-    return `- \`${rule.id}\`: ${count === 0 ? 'no match (the sentence is already gone or the preset changed)' : `${count} match${count === 1 ? '' : 'es'}`}`
-  })
-  return [`Coverage against the ${source}:`, ...lines].join('\n')
+    if (count === 0) misses.push(rule.id)
+    lines.push(`- \`${rule.id}\`: ${count === 0 ? 'no match (the sentence is already gone or the preset changed)' : `${count} match${count === 1 ? '' : 'es'}`}`)
+  }
+  lines.push('', misses.length === 0
+    ? `All ${DEFAULT_RULES.length} rules match.`
+    : `WARN: ${misses.length} rule(s) no longer match (${misses.join(', ')}); the preset prompt may have changed — update the baseline.`)
+  return lines.join('\n')
 }
 
 /**
- * Read the installed preset's prompt source.
+ * Locate the installed preset package: its manifest version and raw prompt
+ * source.
  *
  * `prompt-text.js` is not an export of the preset package, so it is located
  * beside the resolved `package.json` rather than required by specifier. Roots
  * are tried in order because the preset may resolve from this package's own
  * dependencies, the profile, or the working directory.
  *
- * @returns the prompt source text, or undefined when it cannot be resolved.
+ * @returns the manifest version and prompt source, or undefined when it cannot be resolved.
  */
-function readPresetPrompt() {
+function readInstalledPreset() {
   const roots = [import.meta.url]
   const profileDir = process.env.DSH_PROFILE_DIR
   if (typeof profileDir === 'string' && profileDir.length > 0) roots.push(profileDir)
@@ -563,10 +596,14 @@ function readPresetPrompt() {
   for (const root of roots) {
     try {
       const req = createRequire(root.endsWith('.js') || root.endsWith('.mjs') ? root : join(root, 'noop.js'))
-      const manifest = req.resolve(`${PRESET_PACKAGE}/package.json`)
-      const source = join(dirname(manifest), 'prompt-text.js')
-      if (!existsSync(source)) continue
-      return readFileSync(source, 'utf8')
+      const manifestPath = req.resolve(`${PRESET_PACKAGE}/package.json`)
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      const sourcePath = join(dirname(manifestPath), 'prompt-text.js')
+      if (!existsSync(sourcePath)) continue
+      return {
+        version: typeof manifest.version === 'string' ? manifest.version : undefined,
+        source: readFileSync(sourcePath, 'utf8'),
+      }
     } catch {
       // Try the next resolution root.
     }

@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -7,6 +8,7 @@ import {
   countOccurrences,
   DEFAULT_RULES,
   defaultRuleToggles,
+  PRESET_BASELINE,
   resolveToggles,
   transformText,
 } from '../rules.js'
@@ -29,6 +31,15 @@ const check = (name, condition, detail) => {
 }
 
 const promptSource = readFileSync(join(presetDir, 'prompt-text.js'), 'utf8')
+const presetManifest = JSON.parse(readFileSync(join(presetDir, 'package.json'), 'utf8'))
+const promptSourceHash = createHash('sha256').update(promptSource).digest('hex')
+
+// 0. The installed preset is the baseline these rules were verified against.
+check('installed preset version matches the verified baseline',
+  presetManifest.version === PRESET_BASELINE.verifiedVersion,
+  `${presetManifest.version} vs ${PRESET_BASELINE.verifiedVersion}`)
+check('installed prompt source matches the verified baseline hash',
+  promptSourceHash === PRESET_BASELINE.promptSourceSha256, promptSourceHash)
 
 /**
  * Stat one shipped path without caring whether it is a file or a directory.
@@ -85,6 +96,22 @@ check('override text landed', overridden.text.includes('URL_POLICY_SENTINEL'))
 check('custom rule landed', overridden.text.includes('verify before acting'))
 check('custom rule counted', overridden.hits.some((hit) => hit.id === 'extra' && hit.count === 1))
 
+// 5b. The browser half restates the rule table (it cannot import the Host
+// module), so the two copies must stay identical in order and defaults.
+const clientSource = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+const clientRuleBlock = /const RULES = \[([\s\S]*?)\n    \]/.exec(clientSource)?.[1] ?? ''
+const clientRules = [...clientRuleBlock.matchAll(/\{\s*id:\s*'([^']+)',\s*on:\s*(true|false),\s*quote:\s*'((?:[^'\\]|\\.)*)',\s*why:\s*'((?:[^'\\]|\\.)*)'\s*\}/g)]
+  .map((match) => ({ id: match[1], on: match[2] === 'true', quote: match[3], why: match[4] }))
+check('client rule table has the same ids in the same order',
+  JSON.stringify(clientRules.map((rule) => rule.id)) === JSON.stringify(DEFAULT_RULES.map((rule) => rule.id)),
+  JSON.stringify(clientRules.map((rule) => rule.id)))
+check('client rule defaults match rules.js',
+  clientRules.length === DEFAULT_RULES.length
+  && clientRules.every((rule, index) => rule.on === DEFAULT_RULES[index].defaultEnabled),
+  JSON.stringify(clientRules.map((rule) => [rule.id, rule.on])))
+check('client rule rows carry quote and why text',
+  clientRules.every((rule) => rule.quote.length > 0 && rule.why.length > 0))
+
 // 6. Unknown ids are preserved so a user can pre-stage a rule.
 check('unknown toggle preserved', resolveToggles({ 'future-rule': false })['future-rule'] === false)
 check('non-boolean toggle ignored', resolveToggles({ 'url-guessing': 'yes' })['url-guessing'] === true)
@@ -115,6 +142,8 @@ for (const marker of ['[已核]', '[推断]', '[常识]', '反例', '多方案',
 // packages it never requires, and every shipped file must really exist.
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const packageRoot = new URL('..', import.meta.url)
+check('manifest sets the DSH compatibility range',
+  manifest.engines?.dsh === '>0.3.0-rc.2', JSON.stringify(manifest.engines?.dsh))
 check('client half declares no pointless inject',
   (manifest.dsh?.client?.inject ?? []).length === 0, JSON.stringify(manifest.dsh?.client?.inject))
 check('client half loads eagerly', manifest.dsh?.client?.immediately === true)
@@ -167,6 +196,25 @@ for (const language of ['zh', 'en']) {
   }
   check(`${language}: meta.title and meta.description survive`, typeof meta.title === 'string' && typeof meta.description === 'string')
 }
+
+// 10b. The plugin market preview list: every declared screenshot ships in the
+// repository and the README shows the first one.
+let screenshots
+try {
+  screenshots = JSON.parse(readFileSync(new URL('../screenshots.json', import.meta.url), 'utf8'))
+} catch {
+  screenshots = undefined
+}
+check('screenshots.json is a non-empty list of paths',
+  Array.isArray(screenshots) && screenshots.length > 0
+  && screenshots.every((item) => typeof item === 'string' && item.length > 0),
+  JSON.stringify(screenshots))
+for (const shot of Array.isArray(screenshots) ? screenshots : []) {
+  check(`market screenshot exists: ${shot}`, readDirEntry(new URL(`../${shot}`, import.meta.url)) !== undefined)
+}
+const readmeSource = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+check('README shows the first market screenshot',
+  Array.isArray(screenshots) && typeof screenshots[0] === 'string' && readmeSource.includes(`](${screenshots[0]})`))
 
 // 11. Catalog submission: the entry the PR adds must name the same repository,
 // fit the category list, and point at a raster icon that actually ships.

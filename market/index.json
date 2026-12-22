@@ -5,8 +5,8 @@
     "en": "Claude Preset Turbo"
   },
   "description": {
-    "zh": "为 dsh-claude-preset 提供一个可逐句开关的提示词叠加层，以及一个补齐严谨性/多样化的技能。",
-    "en": "A per-sentence prompt overlay and a rigor/variety skill for dsh-claude-preset."
+    "zh": "dsh-claude-preset 的叠加层：逐句开关其提示词中倾向拒答的句子，在需要考虑严谨性和多样化时自动启用补齐Skill(claude-turbo-rigor 技能)，并提供 Claude Turbo 设置页。建议搭配 dsh-purge-community 插件使用。 Overlay for dsh-claude-preset that switches the refusal-leaning sentences in its prompt one by one, automatically enables the claude-turbo-rigor skill when rigor and variety are needed, and provides a Claude Turbo settings page. Recommended for use with the dsh-purge-community plugin.",
+    "en": "Overlay for dsh-claude-preset that switches the refusal-leaning sentences in its prompt one by one, automatically enables the claude-turbo-rigor skill when rigor and variety are needed, and provides a Claude Turbo settings page. Recommended for use with the dsh-purge-community plugin."
   },
   "metadata": {
     "categories": {
@@ -26,8 +26,8 @@
         "en": "Claude preset turbo"
       },
       "description": {
-        "zh": "dsh-claude-preset 的增强叠加层：逐句开关该预设提示词里倾向拒答的句子，并追加路由说明让模型在需要严谨性/多样化时加载 claude-turbo-rigor 技能；设置里有独立的「Claude Turbo」页。依赖前置：请先安装并启用 dsh-claude-preset，并把会话预设切到 Claude Code，否则本插件不会生效。",
-        "en": "Enhancement overlay for dsh-claude-preset: switch its refusal-leaning sentences, append routing guidance so the model loads the claude-turbo-rigor skill when rigor or variety matters, and add a Claude Turbo Settings page. Prerequisite: install and enable dsh-claude-preset and switch the session preset to Claude Code, or this plugin stays inert."
+        "zh": "dsh-claude-preset 的叠加层：逐句开关其提示词中倾向拒答的句子，在需要考虑严谨性和多样化时自动启用补齐Skill(claude-turbo-rigor 技能)，并提供 Claude Turbo 设置页。建议搭配 dsh-purge-community 插件使用。 Overlay for dsh-claude-preset that switches the refusal-leaning sentences in its prompt one by one, automatically enables the claude-turbo-rigor skill when rigor and variety are needed, and provides a Claude Turbo settings page. Recommended for use with the dsh-purge-community plugin.",
+        "en": "Overlay for dsh-claude-preset that switches the refusal-leaning sentences in its prompt one by one, automatically enables the claude-turbo-rigor skill when rigor and variety are needed, and provides a Claude Turbo settings page. Recommended for use with the dsh-purge-community plugin."
       },
       "icon": "https://raw.githubusercontent.com/ArstraOBY/dsh-claude-preset-turbo/main/assets/icon-180.png",
       "author": "YG",
